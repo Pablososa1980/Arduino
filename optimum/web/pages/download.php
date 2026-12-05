@@ -45,7 +45,7 @@ $filas = (static function () use ($serie, $contratos, $estados, $c) {
             $c ? round(contract_limit($c), 2) : null,
             // Exceso de potencia: solo si superó el límite, y se cuenta desde la contratada.
             ($c && $p['kw'] !== null && $p['kw'] > contract_limit($c)) ? round($p['kw'] - (float) $c['contracted_kw'], 3) : null,
-            $p['kw'] === null ? 'Sin lectura' : ($estados[$p['estado']] ?? ''),
+            $p['descartada'] ? 'Descartada (valor imposible)' : ($p['kw'] === null ? 'Sin lectura' : ($estados[$p['estado']] ?? '')),
             $p['status'],
         ];
     }

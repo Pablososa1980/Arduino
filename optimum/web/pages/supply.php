@@ -87,6 +87,13 @@ $margen = $r && $r['max_kw'] !== null ? (float) $r['limit_kw'] - (float) $r['max
       'sin_datos' => 'Sin lecturas válidas en el período.',
   ][$estado]; ?>
   <div class="estado <?= $cls ?>"><div><strong><?= e(ESTADOS[$estado][0]) ?></strong><span><?= e($msg) ?></span></div></div>
+  <?php $descartadas = array_values(array_filter($serie, static fn ($p) => $p['descartada']));
+  if ($descartadas):
+      $peor = array_reduce($descartadas, static fn ($c, $p) => $c === null || $p['raw'] > $c['raw'] ? $p : $c); ?>
+  <div class="estado warning"><div><strong><?= count($descartadas) ?> lectura(s) descartada(s) por valor imposible</strong>
+    <span>Superaban <?= MAX_KW_RATIO ?> veces la potencia contratada (por ejemplo, <?= e(fecha_hora($peor['ts'])) ?>: valor del medidor <?= num($peor['raw'], 2) ?>).
+    Suele ser un error del medidor o del MDC. Se tratan como huecos: no cuentan para la máxima ni generan alertas. En el Excel figuran como «Descartada».</span></div></div>
+  <?php endif; ?>
 
   <div class="kpis">
     <div class="kpi"><div class="l">Demanda máxima</div><div class="v"><?= num($r['max_kw']) ?><small>kW</small></div>
