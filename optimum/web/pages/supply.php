@@ -87,12 +87,12 @@ $margen = $r && $r['max_kw'] !== null ? (float) $r['limit_kw'] - (float) $r['max
       'sin_datos' => 'Sin lecturas válidas en el período.',
   ][$estado]; ?>
   <div class="estado <?= $cls ?>"><div><strong><?= e(ESTADOS[$estado][0]) ?></strong><span><?= e($msg) ?></span></div></div>
-  <?php $descartadas = array_values(array_filter($serie, static fn ($p) => $p['descartada']));
-  if ($descartadas):
-      $peor = array_reduce($descartadas, static fn ($c, $p) => $c === null || $p['raw'] > $c['raw'] ? $p : $c); ?>
-  <div class="estado warning"><div><strong><?= count($descartadas) ?> lectura(s) descartada(s) por valor imposible</strong>
-    <span>Superaban <?= MAX_KW_RATIO ?> veces la potencia contratada (por ejemplo, <?= e(fecha_hora($peor['ts'])) ?>: valor del medidor <?= num($peor['raw'], 2) ?>).
-    Suele ser un error del medidor o del MDC. Se tratan como huecos: no cuentan para la máxima ni generan alertas. En el Excel figuran como «Descartada».</span></div></div>
+  <?php $anomalas = array_values(array_filter($serie, static fn ($p) => $p['anomala']));
+  if ($anomalas):
+      $peor = array_reduce($anomalas, static fn ($c, $p) => $c === null || $p['kw'] > $c['kw'] ? $p : $c); ?>
+  <div class="estado warning"><div><strong><?= count($anomalas) ?> lectura(s) con valor anómalo</strong>
+    <span>Superan <?= MAX_KW_RATIO ?> veces la potencia contratada (la mayor: <?= num($peor['kw'], 1) ?> kW el <?= e(fecha_hora($peor['ts'])) ?>,
+    valor del medidor <?= num($peor['raw'], 2) ?>). Posible falla del medidor: se muestran y cuentan tal cual. En el Excel figuran como «valor anómalo».</span></div></div>
   <?php endif; ?>
 
   <div class="kpis">

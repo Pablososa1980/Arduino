@@ -18,11 +18,11 @@ declare(strict_types=1);
 const INTERVAL_HOURS = 0.25;   // lecturas de 15 minutos
 
 /*
- * Lecturas imposibles: a veces el medidor o el MDC entregan un valor basura
- * (p. ej. 1.940.320 kW en un suministro de 132 kW contratados). Toda lectura
- * que supere este múltiplo de la potencia contratada se descarta: se trata como
- * un hueco, no genera alerta ni entra en la máxima. El valor original queda
- * guardado y se ve en el Excel como "Descartada".
+ * Lecturas anómalas: a veces el medidor entrega valores absurdos (p. ej.
+ * 1.940.320 kW en un suministro de 132 kW contratados). NO se descartan: se
+ * muestran y cuentan tal cual (máxima, excesos y alertas), porque sirven de
+ * evidencia para que Mediciones revise el medidor. Solo se marcan: la página
+ * del suministro avisa cuántas hay y el Excel las señala como "valor anómalo".
  */
 const MAX_KW_RATIO = 10;
 
@@ -141,7 +141,7 @@ function kw_status(float $kw, array $contract): string
  * Serie de un ciclo: cada lectura con su kW (factor de su fecha) y su estado
  * (frente a la contratada y tolerancia del ciclo).
  *
- * @return list<array{ts:string,kw:?float,status:string,raw:?float,estado:?string,descartada:bool}>
+ * @return list<array{ts:string,kw:?float,status:string,raw:?float,estado:?string,anomala:bool}>
  */
 function month_series(int $supplyId, string $period, ?array $contracts = null): array
 {
@@ -161,16 +161,13 @@ function month_series(int $supplyId, string $period, ?array $contracts = null): 
         $contrato = $cache[$fecha] ??= contract_for($contracts, $fecha);
         $hueco = $r['raw_value'] === null || strcasecmp((string) $r['status'], 'Hueco') === 0;
         $kw = ($hueco || !$contrato) ? null : (float) $r['raw_value'] * (float) $contrato['factor'] / 1000;
-        $descartada = $kw !== null && $delCiclo && $kw > MAX_KW_RATIO * (float) $delCiclo['contracted_kw'];
-        if ($descartada) {
-            $kw = null;
-        }
+        $anomala = $kw !== null && $delCiclo && $kw > MAX_KW_RATIO * (float) $delCiclo['contracted_kw'];
         $serie[] = [
             'ts' => (string) $r['ts'],
             'kw' => $kw,
             'raw' => $r['raw_value'] === null ? null : (float) $r['raw_value'],
             'status' => (string) $r['status'],
-            'descartada' => $descartada,
+            'anomala' => $anomala,
             'estado' => ($kw === null || !$delCiclo) ? null : kw_status($kw, $delCiclo),
         ];
     }
