@@ -64,7 +64,7 @@ WEB = {
 }
 DIAS_RELLENO = 5                     # días 1..N: también se reenvía el mes anterior completo
 REINTENTOS_DESCARGA = 2              # reintentos por suministro si Optimum falla
-VENTANA_ALERTA_AL_FINAL = True       # aviso en la PC si el panel detectó alertas nuevas
+VENTANA_ALERTA_AL_FINAL = False      # True = además, ventanita en la PC (hay que apretar Aceptar); los correos los manda el panel
 CARPETA_LOGS = CARPETA / "logs"
 GUARDAR_LOGS_DIAS = 60
 NOMBRE_TAREA = "Optimum - Perfil de Carga diario"
@@ -410,7 +410,7 @@ def correr(descargar_datos=True, subir=True, mes=None, solo_nis=None):
                 traceback.print_exc()
 
     if alertas and VENTANA_ALERTA_AL_FINAL:
-        ap._ventana("Alerta de potencia - Optimum", "\n\n".join(alertas)[:3000])
+        ap._ventana("Alerta de potencia", "\n\n".join(alertas)[:3000])
     return errores
 
 
