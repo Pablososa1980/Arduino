@@ -129,6 +129,9 @@ tr:hover td{background:color-mix(in srgb,var(--surface-2) 60%,transparent)}
 /* Gráficos */
 .chart{position:relative;width:100%}
 .chart svg{display:block;width:100%;overflow:visible}
+.zoom-reset{position:absolute;top:4px;right:12px;z-index:2;font-size:12px;padding:4px 10px;border-radius:6px;border:1px solid var(--border);
+  background:var(--surface);color:var(--text);cursor:pointer}
+.zoom-reset:hover{border-color:var(--accent)}
 .axis text{fill:var(--text-3);font-size:11px}
 .grid line{stroke:var(--grid);stroke-width:1}
 .ref line{stroke-width:1.5;stroke-dasharray:6 4}

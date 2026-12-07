@@ -16,7 +16,7 @@
   const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
   function el(tag, attrs = {}, parent) { const e = document.createElementNS(NS, tag);
-    for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+    for (const k in attrs) if (attrs[k] != null) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
   function niceStep(v) { const p = Math.pow(10, Math.floor(Math.log10(v || 1))); const n = v / p;
     return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p; }
   function escala(vmax) { const s = niceStep(vmax / 5); return { step: s, max: Math.ceil(vmax / s) * s }; }
@@ -45,13 +45,19 @@
   const lineaEstado = e => e ? `<div class="e"><span class="dot" style="background:var(${ESTADOS[e].color})"></span>${ESTADOS[e].txt}</div>` : '';
 
   /* ---------- Curva de carga de 15 minutos ---------- */
-  function curva(cont, D, rango) {
+  /* zoom = [desde, hasta] en ms (o null); alZoom(z) se llama al elegir un tramo (z = null: restablecer). */
+  function curva(cont, D, rango, zoom, alZoom) {
     cont.innerHTML = '';
     const todos = D.puntos.map(([t, kw, e]) => [aFecha(t).getTime(), kw, e]);
     if (!todos.length) { cont.innerHTML = '<p class="muted">Sin lecturas en este período.</p>'; return; }
     const fin = todos[todos.length - 1][0];
     const desde = rango === 'todo' ? todos[0][0] : fin - Number(rango) * 86400000;
-    const pts = todos.filter(p => p[0] >= desde);
+    let pts = todos.filter(p => p[0] >= desde);
+    if (zoom) { const z = todos.filter(p => p[0] >= zoom[0] && p[0] <= zoom[1]); if (z.length >= 2) pts = z; else zoom = null; }
+    if (zoom && alZoom) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'zoom-reset';
+      b.textContent = '⟲ Restablecer zoom'; b.addEventListener('click', () => alZoom(null)); cont.appendChild(b);
+    }
     const w = cont.clientWidth, h = Math.max(260, Math.min(380, w * 0.42)), m = { l: 52, r: 12, t: 14, b: 28 };
     const svg = el('svg', { viewBox: `0 0 ${w} ${h}`, height: h, role: 'img', 'aria-label': 'Curva de carga en kW' }, cont);
     const esc = escala(Math.max(D.limite || 0, ...pts.map(p => p[1] || 0)) * 1.08);
@@ -60,12 +66,19 @@
     const y = v => m.t + (1 - v / esc.max) * (h - m.t - m.b);
     ejeY(svg, y, w, m, esc);
     const ax = el('g', { class: 'axis' }, svg);
-    const dias = []; const d0 = new Date(t0); d0.setHours(0, 0, 0, 0);
-    for (let t = d0.getTime(); t <= t1; t += 86400000) if (t >= t0) dias.push(t);
-    const cada = Math.max(1, Math.ceil(dias.length / Math.max(1, Math.floor((w - m.l - m.r) / 52))));
-    dias.forEach((t, i) => { if (i % cada) return;
-      el('text', { x: x(t), y: h - 8, 'text-anchor': 'middle' }, ax).textContent =
-        new Date(t).toLocaleDateString('es-PY', { day: '2-digit', month: '2-digit' }); });
+    // Marcas del eje X: días o, si el tramo es corto (zoom), horas.
+    const H = 3600000, maxMarcas = Math.max(2, Math.floor((w - m.l - m.r) / 58));
+    const pasos = (t1 - t0) > 3 * 24 * H ? [24 * H, 48 * H, 168 * H] : [H / 4, H / 2, H, 2 * H, 3 * H, 6 * H, 12 * H, 24 * H];
+    const paso = pasos.find(s => (t1 - t0) / s <= maxMarcas) || 336 * H;
+    const d0 = new Date(t0); d0.setHours(0, 0, 0, 0);
+    const fecha = t => new Date(t).toLocaleDateString('es-PY', { day: '2-digit', month: '2-digit' });
+    const hora = t => new Date(t).toLocaleTimeString('es-PY', { hour: '2-digit', minute: '2-digit', hour12: false });
+    for (let t = d0.getTime(); t <= t1; t += paso) {
+      if (t < t0) continue;
+      const medianoche = new Date(t).getHours() === 0 && new Date(t).getMinutes() === 0;
+      el('text', { x: x(t), y: h - 8, 'text-anchor': 'middle', 'font-weight': paso < 24 * H && medianoche ? 600 : null }, ax).textContent =
+        paso >= 24 * H ? fecha(t) : (medianoche ? fecha(t) : hora(t));
+    }
     refs(svg, y, w, m, D);
     let dL = '', dA = '', tramo = [];
     const P = p => `${x(p[0]).toFixed(1)},${y(p[1]).toFixed(1)}`;
@@ -104,6 +117,28 @@
     };
     hit.addEventListener('mousemove', mover); hit.addEventListener('touchmove', mover, { passive: true });
     hit.addEventListener('mouseleave', () => { tip.style.opacity = 0; cruz.setAttribute('opacity', 0); punto.setAttribute('opacity', 0); });
+
+    // Zoom: arrastrar sobre la curva elige el tramo; doble clic vuelve a la vista completa.
+    if (!alZoom) return;
+    hit.style.cursor = 'crosshair';
+    const sel = el('rect', { y: m.t, height: h - m.t - m.b, fill: 'var(--series)', opacity: 0, 'pointer-events': 'none' }, svg);
+    const pxDe = ev => Math.min(Math.max(ev.clientX - svg.getBoundingClientRect().left, m.l), w - m.r);
+    const tDe = px => t0 + (px - m.l) / (w - m.l - m.r) * (t1 - t0);
+    hit.addEventListener('mousedown', ev => {
+      if (ev.button !== 0) return; ev.preventDefault();
+      const a = pxDe(ev);
+      const arrastrar = e => { const b = pxDe(e); sel.setAttribute('x', Math.min(a, b)); sel.setAttribute('width', Math.abs(b - a)); sel.setAttribute('opacity', .15); };
+      const soltar = e => {
+        removeEventListener('mousemove', arrastrar); removeEventListener('mouseup', soltar);
+        sel.setAttribute('opacity', 0);
+        const b = pxDe(e);
+        if (Math.abs(b - a) < 8) return;                     // fue un clic, no un arrastre
+        const za = tDe(Math.min(a, b)), zb = tDe(Math.max(a, b));
+        if (zb - za >= 2 * 900000) alZoom([za, zb]);          // al menos dos intervalos de 15 min
+      };
+      addEventListener('mousemove', arrastrar); addEventListener('mouseup', soltar);
+    });
+    hit.addEventListener('dblclick', () => { if (zoom) alZoom(null); });
   }
 
   /* ---------- Barras genéricas (máximos diarios / mensuales) ---------- */
@@ -156,12 +191,13 @@
   function iniciar() {
     const datos = document.getElementById('datos-mes');
     if (datos) {
-      const D = JSON.parse(datos.textContent); let rango = 'todo';
+      const D = JSON.parse(datos.textContent); let rango = 'todo', zoom = null;
       const cCurva = document.getElementById('curva'), cDiario = document.getElementById('diario');
-      const dibujar = () => { if (cCurva) curva(cCurva, D, rango); if (cDiario) diario(cDiario, D); };
+      const dibCurva = () => { if (cCurva) curva(cCurva, D, rango, zoom, z => { zoom = z; dibCurva(); }); };
+      const dibujar = () => { dibCurva(); if (cDiario) diario(cDiario, D); };
       const botones = document.getElementById('rango');
       if (botones) botones.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
-        rango = b.dataset.r; botones.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); if (cCurva) curva(cCurva, D, rango); });
+        rango = b.dataset.r; zoom = null; botones.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b)); dibCurva(); });
       dibujar(); let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(dibujar, 120); });
     }
     const hist = document.getElementById('datos-historico');

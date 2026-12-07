@@ -120,7 +120,8 @@ $margen = $r && $r['max_kw'] !== null ? (float) $r['limit_kw'] - (float) $r['max
 
   <section class="card">
     <h2>Curva de carga</h2>
-    <div class="nota">Demanda en kW cada 15 minutos (valor del medidor × factor). Los huecos sin lectura quedan cortados.</div>
+    <div class="nota">Demanda en kW cada 15 minutos (valor del medidor × factor). Los huecos sin lectura quedan cortados.
+      <b>Zoom:</b> arrastrá sobre la curva para ampliar un tramo; doble clic o «Restablecer zoom» para volver.</div>
     <div class="rango" id="rango">
       <button type="button" data-r="todo" aria-pressed="true"><?= $billing ? 'Todo el ciclo' : 'Todo el mes' ?></button>
       <button type="button" data-r="7" aria-pressed="false">Últimos 7 días</button>
@@ -168,6 +169,6 @@ $margen = $r && $r['max_kw'] !== null ? (float) $r['limit_kw'] - (float) $r['max
       'tolerancia' => (float) $r['tolerance_pct'],
       'diario' => json_decode((string) $r['daily_json'], true) ?: [],
   ]) ?>
-  <script src="assets/charts.js?v=3"></script>
+  <script src="assets/charts.js?v=4"></script>
 <?php endif; ?>
 <?php render_footer();
